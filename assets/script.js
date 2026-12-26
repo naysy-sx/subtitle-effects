@@ -970,11 +970,14 @@
     // Сначала MP4 с H.264: его открывают почти все телефоны.
     // WebM оставляем запасным вариантом, VP8 обычно совместимее VP9.
     const candidates = [
-      "video/mp4;codecs=avc1.4D401E,mp4a.40.2",
       "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+      "video/mp4;codecs=avc1.4D401E,mp4a.40.2",
+      "video/mp4;codecs=avc1.64001E,mp4a.40.2",
       "video/mp4;codecs=avc1,mp4a.40.2",
+      "video/mp4;codecs=avc1.42E01E,opus",
+      "video/mp4;codecs=avc1,opus",
+      "video/mp4;codecs=avc1.42E01E",
       "video/mp4;codecs=avc1",
-      "video/mp4",
       "video/webm;codecs=vp8,opus",
       "video/webm;codecs=vp9,opus",
       "video/webm;codecs=vp8",
@@ -1045,6 +1048,14 @@
 
       const options = mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : { videoBitsPerSecond: 2500000 };
       recorder = new MediaRecorder(out, options);
+      // Голый video/mp4 в Chrome может дать VP9. Если браузер так сделал, а H.264 доступен,
+      // пересобираем запись уже с явным avc1.
+      if (recorder.mimeType && recorder.mimeType.includes("mp4") && !/avc1|avc3|h264/i.test(recorder.mimeType)) {
+        const h264 = ["video/mp4;codecs=avc1,opus", "video/mp4;codecs=avc1"].find(function (m) {
+          return MediaRecorder.isTypeSupported(m);
+        });
+        if (h264) recorder = new MediaRecorder(out, { mimeType: h264, videoBitsPerSecond: 2500000 });
+      }
       recorder.ondataavailable = function (e) {
         if (e.data && e.data.size) chunks.push(e.data);
       };
