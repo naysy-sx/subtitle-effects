@@ -120,8 +120,12 @@
     return list;
   }
 
+  // Повтор (Shift+пробел) — событие с repeat: true. Оно не двигает текст,
+  // поэтому номер следующей строки — число событий без повторов.
   function nextLineIndex() {
-    return events.length;
+    let n = 0;
+    for (const ev of events) if (!ev.repeat) n++;
+    return n;
   }
 
   function ghostItem() {
@@ -613,13 +617,14 @@
     }
     for (const ev of events) {
       const li = document.createElement("li");
+      const rep = ev.repeat ? "повтор: " : "";
       if (ev.kind === "blank") {
-        li.textContent = fmtPrecise(ev.time) + " — пустая строка, надпись скрыта";
+        li.textContent = fmtPrecise(ev.time) + " — " + rep + "пустая строка, надпись скрыта";
         eventsList.appendChild(li);
         continue;
       }
       li.textContent =
-        fmtPrecise(ev.time) + " — " + (ev.kind === "title" ? "титр " : "") + "«" + itemLabel(ev).replace(/^Титр: /, "") + "», место " +
+        fmtPrecise(ev.time) + " — " + rep + (ev.kind === "title" ? "титр " : "") + "«" + itemLabel(ev).replace(/^Титр: /, "") + "», место " +
         Math.round(ev.x * 100) + "% / " + Math.round(ev.y * 100) + "%, эффект " +
         ev.effect + " (" + EFFECTS[ev.effect].name + ")" + (ev.plate ? ", с подложкой" : "");
       eventsList.appendChild(li);
@@ -769,8 +774,36 @@
     refresh();
   }
 
+  // Shift+пробел: ещё раз записать то, что сейчас показано над видео,
+  // в текущий момент, в текущем месте призрака и с текущим эффектом.
+  // Следующая строка текста остаётся следующей.
+  function repeatCurrent() {
+    if (exporting) return;
+    // Что показано сейчас — последнее событие, появившееся не позже текущего момента.
+    // Если ещё ничего не поставлено (или видео отмотано до первого события), повторять нечего.
+    const cur = activeEventAt(video.currentTime);
+    if (!cur) return;
+    events.push({
+      time: video.currentTime,
+      kind: cur.kind, // строка, титр или пустая строка (повтор пустоты: надпись остаётся скрытой)
+      text: cur.text,
+      artist: cur.artist,
+      song: cur.song,
+      lineIndex: cur.lineIndex,
+      ix: ghost.ix,
+      iy: ghost.iy,
+      x: GRID[ghost.ix],
+      y: GRID[ghost.iy],
+      effect: ghost.effect,
+      plate: plateOn,
+      repeat: true,
+    });
+    refresh();
+  }
+
   function undo() {
     if (exporting || !events.length) return;
+    // Снимаем последнее записанное событие — повтор так же, как обычную строку.
     const last = events.pop();
     ghost.ix = last.ix;
     ghost.iy = last.iy;
@@ -834,9 +867,11 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     const k = e.key;
-    if (k === " " || k === "Spacebar") {
+    if (k === " " || k === "Spacebar" || e.code === "Space") {
       e.preventDefault();
-      if (!e.repeat) showNextLine();
+      if (e.repeat) return;
+      if (e.shiftKey) repeatCurrent();
+      else showNextLine();
     } else if (k === "ArrowUp") {
       e.preventDefault();
       moveGhost(0, -1);
