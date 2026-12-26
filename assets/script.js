@@ -11,14 +11,23 @@
   const mainError = document.getElementById("main-error");
   const video = document.getElementById("source-video");
   const canvas = document.getElementById("stage");
-  const ctx = canvas.getContext("2d");
+  // Без альфы холст непрозрачный: иначе Chrome пишет в файл alpha_mode=1,
+  // и часть телефонных плееров такой ролик не открывает.
+  const ctx = canvas.getContext("2d", { alpha: false });
   const linesInput = document.getElementById("lines-input");
   const linesCounter = document.getElementById("lines-counter");
   const ghostText = document.getElementById("ghost-text");
   const ghostEffect = document.getElementById("ghost-effect");
   const playBtn = document.getElementById("play-btn");
   const nextBtn = document.getElementById("next-btn");
+  const repeatBtn = document.getElementById("repeat-btn");
   const undoBtn = document.getElementById("undo-btn");
+  const moveUpBtn = document.getElementById("move-up");
+  const moveDownBtn = document.getElementById("move-down");
+  const moveLeftBtn = document.getElementById("move-left");
+  const moveRightBtn = document.getElementById("move-right");
+  const plateBtn = document.getElementById("plate-btn");
+  const effectButtons = Array.prototype.slice.call(document.querySelectorAll(".effect-btn"));
   const timeLabel = document.getElementById("time-label");
   const exportPanel = document.getElementById("export-panel");
   const downloadBtn = document.getElementById("download-btn");
@@ -589,6 +598,9 @@
 
   function updateTime() {
     timeLabel.textContent = fmt(video.currentTime) + " / " + fmt(video.duration);
+    if (!exporting) {
+      repeatBtn.disabled = !activeEventAt(video.currentTime);
+    }
   }
 
   function updateGhostStrip() {
@@ -637,9 +649,26 @@
 
   function updateButtons() {
     playBtn.textContent = video.paused ? "▶ Пуск" : "❚❚ Пауза";
+    playBtn.disabled = exporting;
     undoBtn.disabled = events.length === 0 || exporting;
     nextBtn.disabled = ghostItem() === null || exporting;
+    repeatBtn.disabled = !activeEventAt(video.currentTime) || exporting;
     downloadBtn.disabled = exporting;
+    const canMove = ghostItem() !== null && !exporting;
+    moveUpBtn.disabled = !canMove;
+    moveDownBtn.disabled = !canMove;
+    moveLeftBtn.disabled = !canMove;
+    moveRightBtn.disabled = !canMove;
+    plateBtn.disabled = exporting;
+    plateBtn.setAttribute("aria-pressed", plateOn ? "true" : "false");
+    plateBtn.classList.toggle("is-on", plateOn);
+    plateBtn.textContent = plateOn ? "Подложка: вкл" : "Подложка";
+    for (const btn of effectButtons) {
+      const n = Number(btn.getAttribute("data-effect"));
+      btn.disabled = exporting;
+      btn.classList.toggle("is-on", ghost.effect === n);
+      btn.setAttribute("aria-pressed", ghost.effect === n ? "true" : "false");
+    }
   }
 
   function refresh() {
@@ -672,6 +701,7 @@
     showError(startError, "");
     showError(mainError, "");
     video.src = videoUrl;
+    video.playsInline = true;
     video.load();
   }
 
@@ -685,12 +715,11 @@
     readLines();
     resetGhostPlace();
     refresh();
-    // Показать первый кадр
-    try {
-      video.currentTime = 0.001;
-    } catch (e) {
-      console.warn("Не удалось перейти к первому кадру", e);
-    }
+    showFirstFrame();
+  });
+
+  video.addEventListener("loadeddata", function () {
+    if (!exporting) renderPreview();
   });
 
   video.addEventListener("error", function () {
@@ -840,22 +869,58 @@
     refresh();
   }
 
-  playBtn.addEventListener("click", function () {
-    togglePlay();
-    playBtn.blur();
-  });
-  nextBtn.addEventListener("click", function () {
-    showNextLine();
-    nextBtn.blur();
-  });
-  undoBtn.addEventListener("click", function () {
-    undo();
-    undoBtn.blur();
-  });
-  replayBtn.addEventListener("click", function () {
-    replay();
-    replayBtn.blur();
-  });
+  // На части телефонов первый кадр появляется только после короткого запуска.
+  // Звук на этот миг глушим, затем возвращаем как было.
+  function showFirstFrame() {
+    const wasMuted = video.muted;
+    video.muted = true;
+    const started = video.play();
+    function settle() {
+      video.pause();
+      video.muted = wasMuted;
+      try {
+        video.currentTime = 0.001;
+      } catch (e) {
+        console.warn("Не удалось перейти к первому кадру", e);
+      }
+      renderPreview();
+    }
+    if (started && typeof started.then === "function") {
+      started.then(settle).catch(function () {
+        video.muted = wasMuted;
+        try {
+          video.currentTime = 0.001;
+        } catch (e) {
+          console.warn("Не удалось перейти к первому кадру", e);
+        }
+      });
+    } else {
+      settle();
+    }
+  }
+
+  function tap(btn, action) {
+    btn.addEventListener("click", function () {
+      action();
+      btn.blur();
+    });
+  }
+
+  tap(playBtn, togglePlay);
+  tap(nextBtn, showNextLine);
+  tap(repeatBtn, repeatCurrent);
+  tap(undoBtn, undo);
+  tap(moveUpBtn, function () { moveGhost(0, -1); });
+  tap(moveDownBtn, function () { moveGhost(0, 1); });
+  tap(moveLeftBtn, function () { moveGhost(-1, 0); });
+  tap(moveRightBtn, function () { moveGhost(1, 0); });
+  tap(plateBtn, togglePlate);
+  tap(replayBtn, replay);
+  for (const btn of effectButtons) {
+    tap(btn, function () {
+      setEffect(Number(btn.getAttribute("data-effect")));
+    });
+  }
   canvas.addEventListener("click", function () {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   });
@@ -902,16 +967,33 @@
   // ---------- сборка видео ----------
   function pickMimeType() {
     if (typeof MediaRecorder === "undefined") return null;
+    // Сначала MP4 с H.264: его открывают почти все телефоны.
+    // WebM оставляем запасным вариантом, VP8 обычно совместимее VP9.
     const candidates = [
-      "video/webm;codecs=vp9,opus",
+      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+      "video/mp4;codecs=avc1.4D401E,mp4a.40.2",
+      "video/mp4;codecs=avc1.64001E,mp4a.40.2",
+      "video/mp4;codecs=avc1,mp4a.40.2",
+      "video/mp4;codecs=avc1.42E01E,opus",
+      "video/mp4;codecs=avc1,opus",
+      "video/mp4;codecs=avc1.42E01E",
+      "video/mp4;codecs=avc1",
       "video/webm;codecs=vp8,opus",
+      "video/webm;codecs=vp9,opus",
+      "video/webm;codecs=vp8",
       "video/webm",
-      "video/mp4",
     ];
     for (const m of candidates) {
       if (MediaRecorder.isTypeSupported(m)) return m;
     }
     return "";
+  }
+
+  function extensionFor(type) {
+    const t = String(type || "");
+    if (t.includes("mp4")) return "mp4";
+    if (t.includes("matroska")) return "mkv";
+    return "webm";
   }
 
   function captureAudio(v) {
@@ -964,8 +1046,16 @@
         note = " Браузер не отдал звук исходного видео, файл будет без звука.";
       }
 
-      const options = mime ? { mimeType: mime } : undefined;
+      const options = mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : { videoBitsPerSecond: 2500000 };
       recorder = new MediaRecorder(out, options);
+      // Голый video/mp4 в Chrome может дать VP9. Если браузер так сделал, а H.264 доступен,
+      // пересобираем запись уже с явным avc1.
+      if (recorder.mimeType && recorder.mimeType.includes("mp4") && !/avc1|avc3|h264/i.test(recorder.mimeType)) {
+        const h264 = ["video/mp4;codecs=avc1,opus", "video/mp4;codecs=avc1"].find(function (m) {
+          return MediaRecorder.isTypeSupported(m);
+        });
+        if (h264) recorder = new MediaRecorder(out, { mimeType: h264, videoBitsPerSecond: 2500000 });
+      }
       recorder.ondataavailable = function (e) {
         if (e.data && e.data.size) chunks.push(e.data);
       };
@@ -976,13 +1066,15 @@
         };
       });
 
-      recorder.start(250);
+      // Без timeslice: иначе Chrome часто не пишет длительность в WebM,
+      // и телефонный плеер не открывает файл или не показывает полосу времени.
+      recorder.start();
       await video.play();
 
       await new Promise(function (resolve) {
         function tick() {
           if (!exporting) return resolve();
-          drawFrame(canvas.getContext("2d"), video, canvas.width, canvas.height, video.currentTime, false);
+          drawFrame(ctx, video, canvas.width, canvas.height, video.currentTime, false);
           const d = video.duration || 1;
           exportStatus.textContent = "Собираю видео… " + Math.min(100, Math.round((video.currentTime / d) * 100)) + "%";
           if (video.ended) return resolve();
@@ -992,7 +1084,7 @@
         video.addEventListener("ended", function onEnd() {
           video.removeEventListener("ended", onEnd);
           // последний кадр
-          drawFrame(canvas.getContext("2d"), video, canvas.width, canvas.height, video.duration, false);
+          drawFrame(ctx, video, canvas.width, canvas.height, video.duration, false);
           resolve();
         });
         tick();
@@ -1006,7 +1098,7 @@
       const type = recorder.mimeType || mime || "video/webm";
       const blob = new Blob(chunks, { type: type });
       if (!blob.size) throw new Error("получился пустой файл");
-      const ext = type.includes("mp4") ? "mp4" : "webm";
+      const ext = extensionFor(type);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
