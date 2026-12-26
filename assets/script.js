@@ -11,9 +11,13 @@
   const mainError = document.getElementById("main-error");
   const video = document.getElementById("source-video");
   const canvas = document.getElementById("stage");
-  // Без альфы холст непрозрачный: иначе Chrome пишет в файл alpha_mode=1,
-  // и часть телефонных плееров такой ролик не открывает.
-  const ctx = canvas.getContext("2d", { alpha: false });
+  // Превью: холст прозрачный, под ним видно само видео, сверху только надписи.
+  const ctx = canvas.getContext("2d");
+  // Сборка файла идёт на отдельном непрозрачном холсте, чтобы в ролике не было альфы.
+  const exportCanvas = document.createElement("canvas");
+  const exportCtx = exportCanvas.getContext("2d", { alpha: false });
+  // Как удалось снять кадр: drawImage, bitmap или drawImage при скрытом видео.
+  let frameMode = "drawImage";
   const linesInput = document.getElementById("lines-input");
   const linesCounter = document.getElementById("lines-counter");
   const ghostText = document.getElementById("ghost-text");
@@ -543,13 +547,7 @@
     return found;
   }
 
-  // Общая отрисовка кадра: и для просмотра, и для сборки файла.
-  function drawFrame(c, source, w, h, t, showGhost) {
-    c.fillStyle = "#000";
-    c.fillRect(0, 0, w, h);
-    if (source && source.videoWidth) {
-      c.drawImage(source, 0, 0, w, h);
-    }
+  function drawCaptions(c, w, h, t, showGhost) {
     const ev = activeEventAt(t);
     if (ev && ev.kind !== "blank") {
       const dur = EFFECTS[ev.effect].duration;
@@ -571,15 +569,91 @@
     }
   }
 
+  function frameLooksBlank(c, w, h) {
+    const pts = [
+      [0.5, 0.5],
+      [0.25, 0.3],
+      [0.75, 0.35],
+      [0.4, 0.7],
+    ];
+    try {
+      for (let i = 0; i < pts.length; i++) {
+        const d = c.getImageData(Math.floor(w * pts[i][0]), Math.floor(h * pts[i][1]), 1, 1).data;
+        if (d[0] + d[1] + d[2] > 24) return false;
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function paintVideoByDrawImage(c, source, w, h) {
+    if (!source || !source.videoWidth) return;
+    try {
+      c.drawImage(source, 0, 0, w, h);
+    } catch (e) {
+      console.warn("Кадр видео не скопировался в холст", e);
+    }
+  }
+
+  async function paintVideoFrame(c, source, w, h) {
+    c.fillStyle = "#000";
+    c.fillRect(0, 0, w, h);
+    if (!source || !source.videoWidth) return false;
+
+    if (frameMode === "bitmap" && window.createImageBitmap) {
+      try {
+        const bmp = await createImageBitmap(source);
+        c.drawImage(bmp, 0, 0, w, h);
+        bmp.close();
+        if (!frameLooksBlank(c, w, h)) return true;
+      } catch (e) {
+        console.warn("createImageBitmap не дал кадр", e);
+      }
+    }
+
+    if (frameMode === "hidden") video.classList.add("is-export-hidden");
+    paintVideoByDrawImage(c, source, w, h);
+    if (frameMode === "hidden") video.classList.remove("is-export-hidden");
+    if (!frameLooksBlank(c, w, h)) return true;
+
+    if (frameMode === "drawImage" && window.createImageBitmap) {
+      try {
+        const bmp = await createImageBitmap(source);
+        c.fillStyle = "#000";
+        c.fillRect(0, 0, w, h);
+        c.drawImage(bmp, 0, 0, w, h);
+        bmp.close();
+        if (!frameLooksBlank(c, w, h)) {
+          frameMode = "bitmap";
+          return true;
+        }
+      } catch (e) {
+        console.warn("createImageBitmap не дал кадр", e);
+      }
+    }
+
+    if (frameMode !== "hidden") {
+      video.classList.add("is-export-hidden");
+      c.fillStyle = "#000";
+      c.fillRect(0, 0, w, h);
+      paintVideoByDrawImage(c, source, w, h);
+      video.classList.remove("is-export-hidden");
+      if (!frameLooksBlank(c, w, h)) {
+        frameMode = "hidden";
+        return true;
+      }
+    }
+    return false;
+  }
+
   function renderPreview() {
     const w = canvas.width;
     const h = canvas.height;
-    if (!video.videoWidth) {
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, w, h);
-      return;
-    }
-    drawFrame(ctx, video, w, h, video.currentTime, !ended && !exporting);
+    ctx.clearRect(0, 0, w, h);
+    if (!video.videoWidth) return;
+    // Кадры показывает сам элемент video под прозрачным холстом.
+    drawCaptions(ctx, w, h, video.currentTime, !ended && !exporting);
   }
 
   function loop() {
@@ -702,6 +776,11 @@
     showError(mainError, "");
     video.src = videoUrl;
     video.playsInline = true;
+    video.controls = false;
+    video.disablePictureInPicture = true;
+    // Сцена должна быть видимой до загрузки: иначе часть телефонов не открывает ролик.
+    startScreen.hidden = true;
+    mainScreen.hidden = false;
     video.load();
   }
 
@@ -710,6 +789,9 @@
     const h = video.videoHeight || 720;
     canvas.width = w;
     canvas.height = h;
+    exportCanvas.width = w;
+    exportCanvas.height = h;
+    frameMode = "drawImage";
     startScreen.hidden = true;
     mainScreen.hidden = false;
     readLines();
@@ -1032,7 +1114,10 @@
       await waitFor(video, "seeked", 5000);
 
       const fps = 30;
-      const out = canvas.captureStream(fps);
+      exportCanvas.width = canvas.width;
+      exportCanvas.height = canvas.height;
+      frameMode = "drawImage";
+      const out = exportCanvas.captureStream(fps);
       audioStream = captureAudio(video);
       let audioTracksAtStart = 0;
       if (audioStream) {
@@ -1071,24 +1156,47 @@
       recorder.start();
       await video.play();
 
+      let blankFrames = 0;
+      let paintedFrames = 0;
       await new Promise(function (resolve) {
+        let painting = false;
+        async function paintNow(t) {
+          const ok = await paintVideoFrame(exportCtx, video, exportCanvas.width, exportCanvas.height);
+          drawCaptions(exportCtx, exportCanvas.width, exportCanvas.height, t, false);
+          paintedFrames++;
+          if (!ok) blankFrames++;
+        }
         function tick() {
           if (!exporting) return resolve();
-          drawFrame(ctx, video, canvas.width, canvas.height, video.currentTime, false);
-          const d = video.duration || 1;
-          exportStatus.textContent = "Собираю видео… " + Math.min(100, Math.round((video.currentTime / d) * 100)) + "%";
-          if (video.ended) return resolve();
-          if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(tick);
-          else requestAnimationFrame(tick);
+          if (painting) {
+            if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(tick);
+            else requestAnimationFrame(tick);
+            return;
+          }
+          painting = true;
+          paintNow(video.currentTime).then(function () {
+            painting = false;
+            const d = video.duration || 1;
+            exportStatus.textContent = "Собираю видео… " + Math.min(100, Math.round((video.currentTime / d) * 100)) + "%";
+            if (video.ended) return resolve();
+            if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(tick);
+            else requestAnimationFrame(tick);
+          }).catch(function (e) {
+            painting = false;
+            console.warn(e);
+            if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(tick);
+            else requestAnimationFrame(tick);
+          });
         }
         video.addEventListener("ended", function onEnd() {
           video.removeEventListener("ended", onEnd);
-          // последний кадр
-          drawFrame(ctx, video, canvas.width, canvas.height, video.duration, false);
-          resolve();
+          paintNow(video.duration || video.currentTime).then(resolve).catch(function () { resolve(); });
         });
         tick();
       });
+      if (paintedFrames && blankFrames === paintedFrames) {
+        note += " Кадры ролика в файл не попали: браузер отдал только звук.";
+      }
 
       // Дать записи забрать последние кадры
       await new Promise(function (r) { setTimeout(r, 300); });
@@ -1113,7 +1221,7 @@
         "Готово: " + ext.toUpperCase() + ", " + (blob.size / 1024 / 1024).toFixed(1) + " МБ" +
         (hasAudio ? ", со звуком." : ", без звука.") + note;
 
-      window.__lastExport = { size: blob.size, type: type, hasAudio: !!hasAudio, url: url };
+      window.__lastExport = { size: blob.size, type: type, hasAudio: !!hasAudio, url: url, frameMode: frameMode, blankFrames: blankFrames, paintedFrames: paintedFrames };
     } catch (e) {
       console.error(e);
       if (recorder && recorder.state !== "inactive") {
@@ -1167,6 +1275,7 @@
     get plate() { return plateOn; },
     get fontReady() { return fontReady; },
     get exporting() { return exporting; },
+    get frameMode() { return frameMode; },
     grid: GRID.slice(),
     effects: EFFECTS,
   };

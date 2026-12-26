@@ -31,6 +31,8 @@
         </p>
 
         <div class="stage">
+          <!-- Само видео видно на сцене: на Android кадр часто нельзя скопировать в canvas. -->
+          <video id="source-video" class="source-video" playsinline webkit-playsinline preload="auto" disablepictureinpicture controlslist="nodownload nofullscreen noremoteplayback"></video>
           <canvas id="stage" width="1280" height="720"></canvas>
         </div>
 
@@ -107,9 +109,6 @@
       </aside>
     </div>
   </main>
-
-  <!-- Исходное видео: с него берутся кадры и звук, само оно не показывается -->
-  <video id="source-video" class="source-video" playsinline webkit-playsinline preload="auto" aria-hidden="true"></video>
 
   <script src="assets/script.js"></script>
 </body>
