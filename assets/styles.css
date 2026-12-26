@@ -187,18 +187,30 @@ label.button {
 }
 
 .stage {
+  position: relative;
   display: grid;
   place-items: center;
   overflow: hidden;
   border-radius: var(--radius-lg);
   background: var(--stage-bg);
   box-shadow: var(--shadow);
+  line-height: 0;
 
+  video,
   canvas {
     width: 100%;
     height: auto;
     max-height: 72dvh;
     object-fit: contain;
+  }
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    pointer-events: auto;
   }
 }
 
@@ -405,18 +417,25 @@ kbd {
   line-height: var(--line-height-sm);
 }
 
-/* Исходное видео остаётся в видимой области экрана: на Android Chrome кадры
-   не отдаются в canvas, если элемент уехал за край, стал крошечным или opacity: 0.
-   Картинка почти прозрачная и не ловит нажатия, холст сверху рисует субтитры. */
+/* Видео на сцене само показывает кадры. Прятать его нельзя: на Android
+   аппаратный декодер тогда часто не отдаёт картинку ни на экран, ни в canvas. */
 .source-video {
-  position: fixed;
-  left: 0;
-  top: 0;
-  width: 160px;
-  height: 90px;
-  opacity: 0.02;
+  display: block;
+  background: #000;
   pointer-events: none;
-  z-index: 20;
+}
+
+.source-video::-webkit-media-controls,
+.source-video::-webkit-media-controls-enclosure,
+.source-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* На части Android canvas читает кадр только когда ролик не рисуется на экране. */
+.source-video.is-export-hidden {
+  opacity: 0;
 }
 
 
