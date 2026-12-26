@@ -36,9 +36,32 @@
 
         <div class="controls">
           <button id="play-btn" class="button" type="button">▶ Пуск</button>
-          <button id="next-btn" class="button" type="button">Пробел: следующая строка</button>
+          <button id="next-btn" class="button" type="button">Следующая строка</button>
+          <button id="repeat-btn" class="button" type="button">Повторить надпись</button>
           <button id="undo-btn" class="button button-quiet" type="button">Отменить</button>
           <span id="time-label" class="time-label">0:00 / 0:00</span>
+        </div>
+
+        <div class="touch-panel" id="touch-panel">
+          <div class="dpad" role="group" aria-label="Сдвинуть призрак по сетке 5 на 5">
+            <button id="move-up" class="button dpad-btn" type="button" aria-label="Вверх">↑</button>
+            <button id="move-left" class="button dpad-btn" type="button" aria-label="Влево">←</button>
+            <button id="move-down" class="button dpad-btn" type="button" aria-label="Вниз">↓</button>
+            <button id="move-right" class="button dpad-btn" type="button" aria-label="Вправо">→</button>
+          </div>
+          <div class="effect-pad" role="group" aria-label="Эффект появления">
+            <button class="button effect-btn" type="button" data-effect="1"><span class="effect-num">1</span><span class="effect-name">плавно</span></button>
+            <button class="button effect-btn" type="button" data-effect="2"><span class="effect-num">2</span><span class="effect-name">снизу</span></button>
+            <button class="button effect-btn" type="button" data-effect="3"><span class="effect-num">3</span><span class="effect-name">машинка</span></button>
+            <button class="button effect-btn" type="button" data-effect="4"><span class="effect-num">4</span><span class="effect-name">слева</span></button>
+            <button class="button effect-btn" type="button" data-effect="5"><span class="effect-num">5</span><span class="effect-name">справа</span></button>
+            <button class="button effect-btn" type="button" data-effect="6"><span class="effect-num">6</span><span class="effect-name">крупнее</span></button>
+            <button class="button effect-btn" type="button" data-effect="7"><span class="effect-num">7</span><span class="effect-name">сверху</span></button>
+            <button class="button effect-btn" type="button" data-effect="8"><span class="effect-num">8</span><span class="effect-name">размытие</span></button>
+            <button class="button effect-btn" type="button" data-effect="9"><span class="effect-num">9</span><span class="effect-name">слова</span></button>
+            <button class="button effect-btn" type="button" data-effect="0"><span class="effect-num">0</span><span class="effect-name">без эффекта</span></button>
+          </div>
+          <button id="plate-btn" class="button" type="button" aria-pressed="false">Подложка</button>
         </div>
 
         <div id="export-panel" class="export-panel" hidden>
@@ -63,11 +86,11 @@
           <h2>Короткая справка</h2>
           <ul>
             <li><kbd>Пуск</kbd> или кнопка — запустить видео.</li>
-            <li><kbd>Пробел</kbd> — призрак становится настоящей строкой над видео.</li>
-            <li><kbd>Shift</kbd> + <kbd>Пробел</kbd> — повторить то, что сейчас показано над видео (строку, титр или скрытую надпись), в текущем месте и с текущим эффектом. Следующая строка текста остаётся следующей.</li>
-            <li><kbd>вверх</kbd> <kbd>вниз</kbd> <kbd>влево</kbd> <kbd>вправо</kbd> — заранее передвинуть призрак на соседний узел сетки 5×5.</li>
-            <li>Эффекты появления: <kbd>1</kbd> — плавное появление, <kbd>2</kbd> — выезд снизу, <kbd>3</kbd> — печатная машинка, <kbd>4</kbd> — выезд слева, <kbd>5</kbd> — выезд справа, <kbd>6</kbd> — увеличение, <kbd>7</kbd> — выезд сверху, <kbd>8</kbd> — проявление из размытия, <kbd>9</kbd> — появление по словам, <kbd>0</kbd> — без эффекта.</li>
-            <li><kbd>B</kbd> — включить или выключить тёмную подложку под текстом, если видео светлое.</li>
+            <li><kbd>Пробел</kbd> или кнопка «Следующая строка» — призрак становится настоящей строкой над видео.</li>
+            <li><kbd>Shift</kbd> + <kbd>Пробел</kbd> или кнопка «Повторить надпись» — повторить то, что сейчас показано над видео (строку, титр или скрытую надпись), в текущем месте и с текущим эффектом. Следующая строка текста остаётся следующей.</li>
+            <li><kbd>вверх</kbd> <kbd>вниз</kbd> <kbd>влево</kbd> <kbd>вправо</kbd> или стрелки на экране — заранее передвинуть призрак на соседний узел сетки 5×5.</li>
+            <li>Эффекты появления: <kbd>1</kbd> — плавное появление, <kbd>2</kbd> — выезд снизу, <kbd>3</kbd> — печатная машинка, <kbd>4</kbd> — выезд слева, <kbd>5</kbd> — выезд справа, <kbd>6</kbd> — увеличение, <kbd>7</kbd> — выезд сверху, <kbd>8</kbd> — проявление из размытия, <kbd>9</kbd> — появление по словам, <kbd>0</kbd> — без эффекта. Те же цифры есть кнопками под видео.</li>
+            <li><kbd>B</kbd> или кнопка «Подложка» — включить или выключить тёмную подложку под текстом, если видео светлое.</li>
             <li>Титр песни: первые две строки поля — артист, потом название, затем отдельная строка <kbd>---</kbd>, дальше текст песни построчно. Титр появляется первым по <kbd>Пробел</kbd>, в выбранный момент.</li>
             <li><kbd>P</kbd> или кнопка — пауза. <kbd>Отменить</kbd> или <kbd>Backspace</kbd> — убрать последнюю строку.</li>
             <li>Новая строка сменяет предыдущую. Когда видео кончится, появится кнопка «Скачать видео».</li>
@@ -86,7 +109,7 @@
   </main>
 
   <!-- Исходное видео: с него берутся кадры и звук, само оно не показывается -->
-  <video id="source-video" class="source-video" playsinline preload="auto"></video>
+  <video id="source-video" class="source-video" playsinline webkit-playsinline preload="auto" aria-hidden="true"></video>
 
   <script src="assets/script.js"></script>
 </body>
