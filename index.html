@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Субтитры с эффектами — демо</title>
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <!-- 0. Стартовый экран: только кнопка загрузки -->
+  <main id="start-screen" class="start-screen">
+    <label class="button button-big" for="file-input">Загрузить видео</label>
+    <input id="file-input" class="visually-hidden" type="file" accept="video/*">
+    <p id="start-error" class="error" hidden></p>
+  </main>
+
+  <!-- 1. Основной экран -->
+  <main id="main-screen" class="main-screen" hidden>
+    <header class="topbar">
+      <h1>Субтитры с эффектами</h1>
+      <label class="button button-quiet" for="file-input-2">Другое видео</label>
+      <input id="file-input-2" class="visually-hidden" type="file" accept="video/*">
+    </header>
+
+    <div class="workspace">
+      <section class="stage-panel component-stage">
+        <p class="ghost-strip" aria-live="polite">
+          <span class="ghost-label">Призрак:</span>
+          <span id="ghost-text">—</span>
+          <span id="ghost-effect" class="effect-badge"></span>
+        </p>
+
+        <div class="stage">
+          <canvas id="stage" width="1280" height="720"></canvas>
+        </div>
+
+        <div class="controls">
+          <button id="play-btn" class="button" type="button">▶ Пуск</button>
+          <button id="next-btn" class="button" type="button">Пробел: следующая строка</button>
+          <button id="undo-btn" class="button button-quiet" type="button">Отменить</button>
+          <span id="time-label" class="time-label">0:00 / 0:00</span>
+        </div>
+
+        <div id="export-panel" class="export-panel" hidden>
+          <button id="download-btn" class="button button-accent" type="button">Скачать видео</button>
+          <button id="replay-btn" class="button button-quiet" type="button">Посмотреть ещё раз</button>
+          <p id="export-status" class="status"></p>
+        </div>
+        <p id="main-error" class="error" hidden></p>
+      </section>
+
+      <aside class="side-panel">
+        <section class="component-text">
+          <label class="field-label" for="lines-input">Текст, одна строка субтитров — одна строка текста</label>
+          <textarea id="lines-input" rows="8" spellcheck="false" placeholder="Первая строка&#10;Вторая строка&#10;Третья строка">Привет! Это первая строка.
+А это вторая, она выезжает.
+Третья печатается как на машинке.
+И последняя, снова плавно.</textarea>
+          <p id="lines-counter" class="status"></p>
+        </section>
+
+        <section class="component-help help">
+          <h2>Короткая справка</h2>
+          <ul>
+            <li><kbd>Пуск</kbd> или кнопка — запустить видео.</li>
+            <li><kbd>Пробел</kbd> — призрак становится настоящей строкой над видео.</li>
+            <li><kbd>вверх</kbd> <kbd>вниз</kbd> <kbd>влево</kbd> <kbd>вправо</kbd> — заранее передвинуть призрак на соседний узел сетки 5×5.</li>
+            <li>Эффекты появления: <kbd>1</kbd> — плавное появление, <kbd>2</kbd> — выезд снизу, <kbd>3</kbd> — печатная машинка, <kbd>4</kbd> — выезд слева, <kbd>5</kbd> — выезд справа, <kbd>6</kbd> — увеличение, <kbd>7</kbd> — выезд сверху, <kbd>8</kbd> — проявление из размытия, <kbd>9</kbd> — появление по словам, <kbd>0</kbd> — без эффекта.</li>
+            <li><kbd>B</kbd> — включить или выключить тёмную подложку под текстом, если видео светлое.</li>
+            <li>Титр песни: первые две строки поля — артист, потом название, затем отдельная строка <kbd>---</kbd>, дальше текст песни построчно. Титр появляется первым по <kbd>Пробел</kbd>, в выбранный момент.</li>
+            <li><kbd>P</kbd> или кнопка — пауза. <kbd>Отменить</kbd> или <kbd>Backspace</kbd> — убрать последнюю строку.</li>
+            <li>Новая строка сменяет предыдущую. Когда видео кончится, появится кнопка «Скачать видео».</li>
+            <li>Пока курсор в поле текста, клавиши печатают текст. Щёлкните по видео, чтобы вернуться к управлению.</li>
+          </ul>
+        </section>
+
+        <section class="component-events events">
+          <h2>Лента событий</h2>
+          <ol id="events-list" class="events-list">
+            <li class="events-empty">Пока пусто</li>
+          </ol>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Исходное видео: с него берутся кадры и звук, само оно не показывается -->
+  <video id="source-video" class="source-video" playsinline preload="auto"></video>
+
+  <script src="assets/script.js"></script>
+</body>
+</html>

@@ -1,0 +1,481 @@
+/* ============================================================
+   styles.css — структура по схеме из статьи Julia Evans
+   «Moving away from Tailwind, and learning to structure my CSS»
+   1. reset
+   2. components
+   3. colours
+   4. font sizes
+   5. utility classes
+   6. the base
+   7. spacing
+   8. responsive design
+   9. the build system
+   ============================================================ */
+
+
+/* ---------- 1. reset ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html {
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+img,
+canvas,
+video,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+
+/* ---------- 2. components ---------- */
+
+/* Стартовый экран */
+.start-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+/* Кнопки */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0.55em 1.1em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--size-sm);
+  line-height: var(--line-height-sm);
+  font-weight: 600;
+  transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
+
+  &:hover {
+    background: var(--surface-hover);
+    border-color: var(--accent);
+  }
+
+  &:active {
+    transform: translateY(1px);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--accent-soft);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  &.button-big {
+    padding: 1em 2.2em;
+    font-size: var(--size-xl);
+    line-height: var(--line-height-xl);
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+    box-shadow: var(--shadow);
+
+    &:hover {
+      background: var(--accent-strong);
+    }
+  }
+
+  &.button-accent {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+
+    &:hover {
+      background: var(--accent-strong);
+    }
+  }
+
+  &.button-quiet {
+    background: transparent;
+  }
+}
+
+label.button {
+  cursor: pointer;
+}
+
+/* Шапка основного экрана */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+
+  h1 {
+    font-size: var(--size-xl);
+    line-height: var(--line-height-xl);
+    font-weight: 700;
+  }
+}
+
+/* Панель с видео */
+.component-stage {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.ghost-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-height: 2rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px dashed var(--ghost);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--size-sm);
+  line-height: var(--line-height-sm);
+
+  .ghost-label {
+    font-weight: 600;
+    color: var(--ghost-strong);
+  }
+}
+
+.effect-badge {
+  margin-left: auto;
+  padding: 0 0.6em;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: var(--size-xs);
+  line-height: var(--line-height-xs);
+}
+
+.stage {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--stage-bg);
+  box-shadow: var(--shadow);
+
+  canvas {
+    width: 100%;
+    height: auto;
+    max-height: 72dvh;
+    object-fit: contain;
+  }
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.time-label {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--size-sm);
+}
+
+.export-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-faint);
+}
+
+/* Боковая колонка */
+.side-panel {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.component-text,
+.component-help,
+.component-events {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.field-label {
+  display: block;
+  font-size: var(--size-sm);
+  line-height: var(--line-height-sm);
+  font-weight: 600;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  resize: vertical;
+  font-size: var(--size-base);
+  line-height: var(--line-height-base);
+
+  &:focus-visible {
+    outline: 3px solid var(--accent-soft);
+    border-color: var(--accent);
+  }
+}
+
+.help {
+  h2 {
+    font-size: var(--size-base);
+    line-height: var(--line-height-base);
+  }
+
+  ul {
+    padding-left: 1.2em;
+    font-size: var(--size-sm);
+    line-height: var(--line-height-sm);
+    color: var(--muted);
+  }
+
+  li + li {
+    margin-top: var(--space-1);
+  }
+}
+
+kbd {
+  display: inline-block;
+  padding: 0 0.4em;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.9em;
+}
+
+.events {
+  h2 {
+    font-size: var(--size-base);
+    line-height: var(--line-height-base);
+  }
+}
+
+.events-list {
+  padding-left: 1.4em;
+  font-size: var(--size-sm);
+  line-height: var(--line-height-sm);
+  font-variant-numeric: tabular-nums;
+
+  li + li {
+    margin-top: var(--space-1);
+  }
+
+  .events-empty {
+    list-style: none;
+    margin-left: -1.4em;
+    color: var(--muted);
+  }
+}
+
+.status {
+  color: var(--muted);
+  font-size: var(--size-sm);
+  line-height: var(--line-height-sm);
+}
+
+.error {
+  color: var(--danger);
+  font-size: var(--size-sm);
+  line-height: var(--line-height-sm);
+}
+
+/* Исходное видео спрятано, но не display:none — иначе часть браузеров перестаёт его декодировать */
+.source-video {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 2px;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+
+/* ---------- 3. colours ---------- */
+
+:root {
+  --bg: #f4f1ea;
+  --surface: #fffdf8;
+  --surface-hover: #f1ece1;
+  --text: #23201b;
+  --muted: #6b645a;
+  --border: #ddd5c6;
+  --accent: #c8553d;
+  --accent-strong: #a6432e;
+  --accent-soft: #f3c9bd;
+  --accent-faint: #fbeee9;
+  --on-accent: #fffaf5;
+  --ghost: #7c8db5;
+  --ghost-strong: #4d5f8f;
+  --stage-bg: #141210;
+  --danger: #b3261e;
+  --shadow: 0 10px 30px rgb(40 30 20 / 0.12);
+
+  color-scheme: light;
+}
+
+
+/* ---------- 4. font sizes ---------- */
+
+:root {
+  --size-xs: 0.75rem;
+  --line-height-xs: 1rem;
+
+  --size-sm: 0.875rem;
+  --line-height-sm: 1.25rem;
+
+  --size-base: 1rem;
+  --line-height-base: 1.5rem;
+
+  --size-lg: 1.125rem;
+  --line-height-lg: 1.75rem;
+
+  --size-xl: 1.5rem;
+  --line-height-xl: 2rem;
+}
+
+
+/* ---------- 5. utility classes ---------- */
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+
+/* ---------- 6. the base ---------- */
+
+/* Шрифт надписей на видео: Unbounded, лежит рядом в assets, поэтому работает и при открытии index.html как файла */
+@font-face {
+  font-family: "Unbounded";
+  src: url("Unbounded-VariableFont_wght.ttf") format("truetype");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: block;
+}
+
+body {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: var(--size-base);
+  line-height: var(--line-height-base);
+}
+
+h1,
+h2 {
+  font-weight: 700;
+}
+
+
+/* ---------- 7. spacing ---------- */
+
+:root {
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1.25rem;
+  --space-5: 2rem;
+  --radius: 10px;
+  --radius-lg: 16px;
+}
+
+.main-screen {
+  --inner-width: 1280px;
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4) max(var(--space-4), (100% - var(--inner-width)) / 2) var(--space-5);
+}
+
+
+/* ---------- 8. responsive design ---------- */
+
+/* Сетка сама перестраивается: на широком экране видео и боковая колонка рядом,
+   на узком боковая колонка уходит под видео. Без медиазапросов. */
+.workspace {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.workspace > .component-stage {
+  grid-column: span 1;
+}
+
+
+
+/* ---------- 9. the build system ---------- */
+
+/* Сборка не нужна: это один обычный CSS-файл, браузер читает его напрямую.
+   Ни Tailwind, ни esbuild, ни других сборщиков здесь нет. */
+
+@font-face {
+  font-family: "Anton";
+  src: url("Anton-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+}
